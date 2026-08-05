@@ -1,4 +1,3 @@
-
 const livros = [];
 
 module.exports = livros;
@@ -6,6 +5,16 @@ module.exports = livros;
 const livros = require("./dados");
 
 function cadastrarLivro(id, titulo, autor, ano) {
+
+    const livroExistente = livros.find((livro) => livro.id === id);
+
+    if (livroExistente) {
+        return {
+            sucesso: false,
+            mensagem: "Já existe um livro com esse ID."
+        };
+    }
+
     const livro = {
         id,
         titulo,
@@ -14,47 +23,38 @@ function cadastrarLivro(id, titulo, autor, ano) {
     };
 
     livros.push(livro);
-    console.log("Livro cadastrado com sucesso!");
+
+    return {
+        sucesso: true,
+        mensagem: "Livro cadastrado com sucesso!",
+        livro
+    };
 }
 
 function listarLivros() {
-    if (livros.length === 0) {
-        console.log("Nenhum livro cadastrado.");
-        return;
-    }
-
-    console.log("\nLista de Livros:");
-
-    livros.forEach((livro) => {
-        console.log(`
-ID: ${livro.id}
-Título: ${livro.titulo}
-Autor: ${livro.autor}
-Ano: ${livro.ano}
---------------------------`);
-    });
+    return livros;
 }
 
 function buscarLivro(id) {
-    const livro = livros.find((livro) => livro.id === id);
-
-    if (livro) {
-        console.log("\nLivro encontrado:");
-        console.log(livro);
-    } else {
-        console.log("Livro não encontrado.");
-    }
+    return livros.find((livro) => livro.id === id);
 }
 
 function removerLivro(id) {
     const indice = livros.findIndex((livro) => livro.id === id);
 
-    if (indice !== -1) {
-        livros.splice(indice, 1);
-        console.log("Livro removido com sucesso!");
-    } else {
-        console.log("Livro não encontrado.");
+    if (indice === -1) {
+        return {
+            sucesso: false,
+            mensagem: "Livro não encontrado."
+        };
     }
+
+    livros.splice(indice, 1);
+
+    return {
+        sucesso: true,
+        mensagem: "Livro removido com sucesso!"
+    };
 }
 
 module.exports = {
@@ -64,6 +64,8 @@ module.exports = {
     removerLivro
 };
 
+const express = require("express");
+
 const {
     cadastrarLivro,
     listarLivros,
@@ -71,14 +73,71 @@ const {
     removerLivro
 } = require("./funcoes");
 
-cadastrarLivro(1, "Dom Casmurro", "Machado de Assis", 1899);
-cadastrarLivro(2, "O Pequeno Príncipe", "Antoine de Saint-Exupéry", 1943);
-cadastrarLivro(3, "1984", "George Orwell", 1949);
+const app = express();
 
-listarLivros();
+app.use(express.json());
 
-buscarLivro(2);
+app.post("/livros", (req, res) => {
 
-removerLivro(2);
+    const { id, titulo, autor, ano } = req.body;
 
-listarLivros();
+    if (
+        id === undefined ||
+        !titulo ||
+        !autor ||
+        ano === undefined
+    ) {
+        return res.status(400).json({
+            erro: "Todos os campos (id, titulo, autor e ano) são obrigatórios."
+        });
+    }
+
+    const resultado = cadastrarLivro(id, titulo, autor, ano);
+
+    if (!resultado.sucesso) {
+        return res.status(400).json({
+            erro: resultado.mensagem
+        });
+    }
+
+    res.status(201).json(resultado);
+});
+
+app.get("/livros", (req, res) => {
+    res.json(listarLivros());
+});
+
+app.get("/livros/:id", (req, res) => {
+
+    const id = Number(req.params.id);
+
+    const livro = buscarLivro(id);
+
+    if (!livro) {
+        return res.status(404).json({
+            erro: "Livro não encontrado."
+        });
+    }
+
+    res.json(livro);
+});
+
+app.delete("/livros/:id", (req, res) => {
+
+    const id = Number(req.params.id);
+
+    const resultado = removerLivro(id);
+
+    if (!resultado.sucesso) {
+        return res.status(404).json({
+            erro: resultado.mensagem
+        });
+    }
+
+    res.json(resultado);
+});
+
+app.listen(3000, () => {
+    console.log("Servidor rodando em http://localhost:3000");
+});
+
